@@ -2,6 +2,8 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage{xurl}
@@ -148,6 +150,12 @@ Steps $N$ & Price & $|V_N - V_{\text{BS}}|$ \\
 \label{tab:conv}
 \end{table}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{img/binomial_convergence.png}
+\caption{Binomial error on a log-log scale: a straight line of slope $-1$.}
+\end{figure}
+
 \section{Monte Carlo}
 
 The terminal price is drawn directly from the exact GBM solution, so there is no
@@ -234,29 +242,35 @@ different currency units (KRW 250{,}000 versus SGD 3.50) can be compared.
 \toprule
 Mkt & Stock & $r$ & $q$ & $r-q$ & Call / $S$ & Put / $S$ & Early-ex.\ premium \\
 \midrule
-SG & DBS Group          & 1.39\% & 5.5\% & $-4.11\%$ & 3.07\% & 4.09\% & $\approx 0$ \\
-SG & Singtel            & 1.39\% & 4.5\% & $-3.11\%$ & 3.58\% & 4.36\% & $\approx 0$ \\
-MY & Maybank            & 2.75\% & 6.0\% & $-3.25\%$ & 2.38\% & 3.18\% & $\approx 0$ \\
-MY & Public Bank        & 2.75\% & 4.5\% & $-1.75\%$ & 2.75\% & 3.19\% & $\approx 0$ \\
-TH & PTT                & 1.00\% & 6.0\% & $-5.00\%$ & 3.76\% & 5.00\% & $\approx 0$ \\
-TH & CP All             & 1.00\% & 2.5\% & $-1.50\%$ & 4.78\% & 5.15\% & $\approx 0$ \\
-HK & HSBC               & 4.50\% & 5.5\% & $-1.00\%$ & 4.21\% & 4.46\% & $\approx 0$ \\
-ID & Telkom Indonesia   & 6.00\% & 6.0\% & $0.00\%$  & 5.89\% & 5.89\% & 0.24\% \\
-KR & Samsung Electronics& 3.25\% & 2.0\% & $+1.25\%$ & 7.08\% & 6.77\% & 0.36\% \\
-KR & SK hynix           & 3.25\% & 0.8\% & $+2.45\%$ & 9.81\% & 9.20\% & 0.47\% \\
-PH & BDO Unibank        & 5.50\% & 3.0\% & $+2.50\%$ & 5.05\% & 4.43\% & 1.19\% \\
-ID & Bank Central Asia  & 6.00\% & 3.0\% & $+3.00\%$ & 5.31\% & 4.57\% & 1.41\% \\
-VN & FPT Corporation    & 4.50\% & 1.5\% & $+3.00\%$ & 6.90\% & 6.16\% & 0.95\% \\
-PH & Ayala Land         & 5.50\% & 2.0\% & $+3.50\%$ & 6.76\% & 5.89\% & 1.22\% \\
-VN & Vietcombank        & 4.50\% & 1.0\% & $+3.50\%$ & 5.99\% & 5.12\% & 1.34\% \\
-HK & Tencent            & 4.50\% & 0.8\% & $+3.70\%$ & 6.80\% & 5.89\% & 1.22\% \\
+SG & DBS Group          & 1.39\% & 5.5\% & $-4.11\%$ & 3.07\% & 4.09\% & 0.00\% \\
+SG & Singtel            & 1.39\% & 4.5\% & $-3.11\%$ & 3.58\% & 4.36\% & 0.00\% \\
+MY & Maybank            & 2.75\% & 6.0\% & $-3.25\%$ & 2.38\% & 3.18\% & 0.00\% \\
+MY & Public Bank        & 2.75\% & 4.5\% & $-1.75\%$ & 2.75\% & 3.19\% & 0.00\% \\
+TH & PTT                & 1.00\% & 6.0\% & $-5.00\%$ & 3.76\% & 5.00\% & 0.00\% \\
+TH & CP All             & 1.00\% & 2.5\% & $-1.50\%$ & 4.78\% & 5.15\% & 0.00\% \\
+HK & HSBC               & 4.50\% & 5.5\% & $-1.00\%$ & 4.21\% & 4.46\% & 0.01\% \\
+ID & Telkom Indonesia   & 6.00\% & 6.0\% & $0.00\%$  & 5.89\% & 5.89\% & 0.27\% \\
+KR & Samsung Electronics& 3.25\% & 2.0\% & $+1.25\%$ & 7.08\% & 6.77\% & 0.39\% \\
+KR & SK hynix           & 3.25\% & 0.8\% & $+2.45\%$ & 9.81\% & 9.20\% & 0.50\% \\
+PH & BDO Unibank        & 5.50\% & 3.0\% & $+2.50\%$ & 5.05\% & 4.43\% & 1.22\% \\
+ID & Bank Central Asia  & 6.00\% & 3.0\% & $+3.00\%$ & 5.31\% & 4.57\% & 1.44\% \\
+VN & FPT Corporation    & 4.50\% & 1.5\% & $+3.00\%$ & 6.90\% & 6.16\% & 0.98\% \\
+PH & Ayala Land         & 5.50\% & 2.0\% & $+3.50\%$ & 6.76\% & 5.89\% & 1.25\% \\
+VN & Vietcombank        & 4.50\% & 1.0\% & $+3.50\%$ & 5.99\% & 5.12\% & 1.37\% \\
+HK & Tencent            & 4.50\% & 0.8\% & $+3.70\%$ & 6.80\% & 5.89\% & 1.25\% \\
 \bottomrule
 \end{tabular}
 \caption{3-month at-the-money options, sorted by carry $r-q$. The early-exercise
 premium is the American put's extra value as a share of the European put price
-(binomial tree, 800 steps). Inputs are illustrative; see Section~\ref{sec:asia}.}
+(American and European puts both priced on a binomial tree with 800 steps). Inputs are illustrative; see Section~\ref{sec:asia}.}
 \label{tab:asia}
 \end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{img/carry_vs_call_put.png}
+\caption{Call/put price ratio against carry $r-q$. Every stock with $r>q$ has a ratio above 1.}
+\end{figure}
 
 \paragraph{1. Carry decides whether calls or puts cost more.}
 For an at-the-money option, put--call parity gives
@@ -267,16 +281,23 @@ Thailand, the call costs only 75--93\% of the put; in high-rate Indonesia, the
 Philippines and Vietnam, it costs 112--117\%. Where $r = q$ (Telkom Indonesia),
 the call and put are equal.
 
-\paragraph{2. Early exercise of a put is only worth something when $r > q$.}
+\paragraph{2. Early exercise of a put gains value as $r$ rises above $q$.}
 Exercising a put early means receiving the strike now and earning interest on
-it, but giving up the dividends the short stock position would have paid.
-When dividends outweigh interest ($q \ge r$), that trade is never worth making,
-and the tree confirms the American and European puts have the same value (the
-small differences are discretization error). When $r > q$, early exercise adds
-about 0.9--1.4\% to the put's value in Indonesia, the Philippines, Vietnam and
-for Tencent in Hong Kong. Hong Kong is the clearest example: under the same
-4.5\% rate, high-dividend HSBC has no premium while low-dividend Tencent has
-1.2\%.
+it, but giving up the dividends that a short stock position would have to pay.
+When dividends clearly outweigh interest, early exercise is never optimal within
+the option's life, and the American and European puts have exactly the same
+value: Singapore, Malaysia and Thailand all show a premium of 0.00\%. HSBC, with
+$q$ just 1 point above $r$, shows only 0.01\%. The premium becomes visible at
+$r = q$ (Telkom Indonesia, 0.27\%) and reaches 1.0--1.4\% where $r$ is 3--4
+points above $q$: Indonesia, the Philippines, Vietnam, and Tencent in Hong Kong.
+Hong Kong shows the effect most clearly: under the same 4.5\% rate, high-dividend
+HSBC has almost no premium while low-dividend Tencent has 1.25\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{img/early_exercise_premium.png}
+\caption{Early-exercise premium of the American put, as a share of the European put price.}
+\end{figure}
 
 \paragraph{3. Volatility sets the overall cost of protection.}
 The cost of a 3-month at-the-money call ranges from 2.4\% of the stock price
@@ -293,7 +314,7 @@ parity for every stock in the dataset.
 
 \paragraph{Caveat.} The stock inputs are illustrative, so the specific
 percentages are not market prices. Findings 1 and 2 are structural: they
-follow from the sign of $r - q$, so they hold with real inputs as long as the
+follow from the size and sign of $r - q$, so they hold with real inputs as long as the
 rates and yields are on the same side of each other.
 
 \section{Validation}

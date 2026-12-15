@@ -5,3 +5,4 @@ cmake-build-*/
 *.o
 *.exe
 .DS_Store
+results/

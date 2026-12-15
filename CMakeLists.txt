@@ -31,6 +31,10 @@ add_executable(asia_report apps/asia_report.cpp)
 target_link_libraries(asia_report PRIVATE qpricer)
 target_compile_definitions(asia_report PRIVATE QPRICER_DATA_DIR="${CMAKE_SOURCE_DIR}/data")
 
+add_executable(chart_data apps/chart_data.cpp)
+target_link_libraries(chart_data PRIVATE qpricer)
+target_compile_definitions(chart_data PRIVATE QPRICER_DATA_DIR="${CMAKE_SOURCE_DIR}/data")
+
 enable_testing()
 add_executable(qpricer_tests tests/test_main.cpp)
 target_link_libraries(qpricer_tests PRIVATE qpricer)
