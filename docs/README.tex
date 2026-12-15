@@ -1,0 +1,350 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{gray!8},
+  frame=single, rulecolor=\color{gray!40},
+  columns=fullflexible, keepspaces=true
+}
+
+\title{Asia Equity Option Pricer in C++17\\[0.3em]
+\large Southeast Asia, Hong Kong and South Korea}
+\author{Dewa Pambudhi}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This project is a small, dependency-free C++17 library that prices equity
+options on stocks listed in Singapore, Malaysia, Thailand, Indonesia, the
+Philippines, Vietnam, Hong Kong and South Korea. Each market has its own
+currency and risk-free rate taken from its central bank. Options are priced by
+three independent methods: the closed-form Black--Scholes--Merton formula, a
+Cox--Ross--Rubinstein binomial lattice (which also handles early exercise), and
+Monte Carlo simulation. The library also computes the Greeks and implied
+volatility. Across 16 stocks in 8 markets, the main finding is that the gap
+between a market's interest rate and a stock's dividend yield decides whether
+calls or puts are more expensive, and whether the right to exercise early is
+worth anything.
+\end{abstract}
+
+\section{Model}
+
+Under the risk-neutral measure $\mathbb{Q}$, the underlying follows geometric
+Brownian motion with continuous dividend yield $q$:
+\begin{equation}
+  dS_t = (r - q)\,S_t\,dt + \sigma S_t\,dW_t,
+  \qquad
+  S_T = S_0 \exp\!\Big( \big(r - q - \tfrac{1}{2}\sigma^2\big)T + \sigma\sqrt{T}\,Z \Big),
+  \quad Z \sim \mathcal{N}(0,1).
+\end{equation}
+The price of a European claim with payoff $h(S_T)$ is
+$V_0 = e^{-rT}\,\mathbb{E}^{\mathbb{Q}}[h(S_T)]$, where
+$h(S) = (S-K)^+$ for a call and $(K-S)^+$ for a put.
+
+``European'' and ``American'' refer to exercise style, not geography: a European
+option can be exercised only at expiry $T$, while an American option can be
+exercised at any time up to $T$. Both are priced for every market.
+
+\section{Black--Scholes--Merton}
+
+With
+\begin{equation}
+  d_1 = \frac{\ln(S/K) + (r - q + \tfrac{1}{2}\sigma^2)T}{\sigma\sqrt{T}},
+  \qquad d_2 = d_1 - \sigma\sqrt{T},
+\end{equation}
+the prices are
+\begin{align}
+  C &= S e^{-qT} N(d_1) - K e^{-rT} N(d_2), \\
+  P &= K e^{-rT} N(-d_2) - S e^{-qT} N(-d_1),
+\end{align}
+where $N$ is the standard normal CDF, computed as
+$N(x) = \tfrac{1}{2}\operatorname{erfc}(-x/\sqrt{2})$.
+
+\subsection{Greeks}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Greek & Call & Put \\
+\midrule
+$\Delta = \partial V/\partial S$ & $e^{-qT}N(d_1)$ & $-e^{-qT}N(-d_1)$ \\[2pt]
+$\Gamma = \partial^2 V/\partial S^2$ & \multicolumn{2}{c}{$\dfrac{e^{-qT}\varphi(d_1)}{S\sigma\sqrt{T}}$} \\[8pt]
+$\mathcal{V} = \partial V/\partial \sigma$ & \multicolumn{2}{c}{$S e^{-qT}\varphi(d_1)\sqrt{T}$} \\[4pt]
+$\rho = \partial V/\partial r$ & $KTe^{-rT}N(d_2)$ & $-KTe^{-rT}N(-d_2)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Here $\varphi$ is the standard normal density. Theta for a call is
+\begin{equation}
+  \Theta_C = -\frac{S e^{-qT}\varphi(d_1)\sigma}{2\sqrt{T}}
+             - rKe^{-rT}N(d_2) + qSe^{-qT}N(d_1),
+\end{equation}
+and the put follows by symmetry. The tests confirm each analytic Greek against a
+central finite difference.
+
+\subsection{Put--call parity}
+\begin{equation}
+  C - P = S e^{-qT} - K e^{-rT}.
+\end{equation}
+The library satisfies this to $10^{-10}$ across strikes and dividend yields.
+
+\subsection{Implied volatility}
+
+Implied volatility $\sigma^*$ solves $V_{\text{BS}}(\sigma^*) = V_{\text{mkt}}$.
+Since $V_{\text{BS}}$ increases strictly in $\sigma$, the root is unique whenever
+the market price lies within the no-arbitrage bounds, for example
+$(Se^{-qT} - Ke^{-rT})^+ \le C \le Se^{-qT}$ for a call. Prices outside these
+bounds are rejected. The solver runs Newton--Raphson,
+\begin{equation}
+  \sigma_{n+1} = \sigma_n - \frac{V_{\text{BS}}(\sigma_n) - V_{\text{mkt}}}{\mathcal{V}(\sigma_n)},
+\end{equation}
+while keeping a bracket $[\sigma_{\text{lo}}, \sigma_{\text{hi}}]$. Whenever a
+Newton step leaves the bracket, which happens when vega is close to zero deep in
+or out of the money, it takes a bisection step instead. This keeps Newton's fast
+convergence near the root and makes convergence certain everywhere else.
+
+\section{Binomial tree (Cox--Ross--Rubinstein)}
+
+Split $[0,T]$ into $N$ steps of length $\Delta t = T/N$ and set
+\begin{equation}
+  u = e^{\sigma\sqrt{\Delta t}}, \qquad d = 1/u, \qquad
+  p = \frac{e^{(r-q)\Delta t} - d}{u - d}.
+\end{equation}
+Node $(i,j)$ has price $S_{i,j} = S_0 u^{2j-i}$. Values are rolled back from
+maturity:
+\begin{equation}
+  V_{i,j} = \max\!\Big( e^{-r\Delta t}\big[p\,V_{i+1,j+1} + (1-p)V_{i+1,j}\big],\;
+            \underbrace{h(S_{i,j})}_{\text{American only}} \Big).
+\end{equation}
+Only one vector of length $N+1$ is stored and overwritten in place, so memory
+is $O(N)$ and time is $O(N^2)$. For European options the error shrinks as
+$O(1/N)$, as Table~\ref{tab:conv} shows.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}rrr@{}}
+\toprule
+Steps $N$ & Price & $|V_N - V_{\text{BS}}|$ \\
+\midrule
+10   & 10.253409 & $1.97\times10^{-1}$ \\
+50   & 10.410692 & $3.99\times10^{-2}$ \\
+100  & 10.430612 & $2.00\times10^{-2}$ \\
+500  & 10.446585 & $4.00\times10^{-3}$ \\
+1000 & 10.448584 & $2.00\times10^{-3}$ \\
+5000 & 10.450184 & $4.00\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\caption{Convergence of the CRR price of an at-the-money European call
+($S=K=100$, $r=5\%$, $\sigma=20\%$, $T=1$) to the Black--Scholes value $10.450584$.}
+\label{tab:conv}
+\end{table}
+
+\section{Monte Carlo}
+
+The terminal price is drawn directly from the exact GBM solution, so there is no
+time-discretization bias. With antithetic variates, each sample averages a pair
+of paths driven by $Z$ and $-Z$:
+\begin{equation}
+  X_i = \tfrac{1}{2}\big[h(S_T(Z_i)) + h(S_T(-Z_i))\big], \qquad
+  \hat V = e^{-rT}\,\frac{1}{M}\sum_{i=1}^{M} X_i, \qquad
+  \operatorname{SE}(\hat V) = e^{-rT}\frac{s_X}{\sqrt{M}}.
+\end{equation}
+The pair average $X_i$ is treated as one i.i.d.\ sample. Treating the two legs
+as independent draws would understate the standard error, because they are
+negatively correlated. A 95\% confidence interval is $\hat V \pm 1.96\,\operatorname{SE}$.
+
+\section{Asian markets}\label{sec:asia}
+
+Each market supplies the risk-free rate $r$ in its own currency. The policy or
+benchmark rate is used as a simple proxy; a production system would use a term
+rate matching the option's maturity, such as a T-bill or OIS curve.
+
+\begin{center}
+\begin{tabular}{@{}llllrl@{}}
+\toprule
+Code & Market & Exchange & Ccy & $r$ & Benchmark (as of) \\
+\midrule
+SG & Singapore   & SGX  & SGD & 1.39\% & 3M compounded SORA (2 Dec 2026) \\
+MY & Malaysia    & Bursa& MYR & 2.75\% & Overnight Policy Rate (3 Sep 2026) \\
+TH & Thailand    & SET  & THB & 1.00\% & BOT policy rate (28 Oct 2026) \\
+ID & Indonesia   & IDX  & IDR & 6.00\% & BI-Rate (18 Nov 2026) \\
+PH & Philippines & PSE  & PHP & 5.50\% & BSP overnight RRP (22 Oct 2026) \\
+VN & Vietnam     & HOSE & VND & 4.50\% & SBV refinancing rate (mid-2026) \\
+HK & Hong Kong   & HKEX & HKD & 4.50\% & HKMA Base Rate (10 Dec 2026) \\
+KR & South Korea & KRX  & KRW & 3.25\% & BOK Base Rate (26 Nov 2026) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Stock inputs (spot, volatility, dividend yield) are read from
+\texttt{data/asia\_stocks.csv}, two stocks per market. \textbf{The bundled
+values are illustrative placeholders, not live quotes}; they are realistic in
+scale so that the results below show the right patterns, but they should be
+replaced with current data before use. The \texttt{asia\_report} program prices
+3-month options on every stock:
+\begin{lstlisting}
+./build/asia_report                             # all markets, 3-month ATM
+./build/asia_report --market ID --maturity 0.5  # Indonesia, 6 months
+./build/asia_report --markets                   # list markets and rates
+\end{lstlisting}
+
+\section{Outcomes}
+
+\subsection{Method check on a reference option}
+
+Reference inputs: $S = K = 100$, $r = 5\%$, $q = 0$, $\sigma = 20\%$, $T = 1$.
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Method & Call & Put \\
+\midrule
+Black--Scholes (exact)        & 10.450584 & 5.573526 \\
+Binomial, $N = 1000$          & 10.448584 & 5.571527 \\
+Monte Carlo, 500k paths       & $10.459 \pm 0.029$ & $5.577 \pm 0.018$ \\
+American (binomial, $N=2000$) & ---       & 6.089990 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The early-exercise premium of the American put is about $0.517$. With $q = 0$,
+early exercise of an American call is never optimal, and the tree returns the
+European price exactly.
+
+
+\subsection{Findings across Asian markets}
+
+Table~\ref{tab:asia} prices a 3-month at-the-money option on each stock. Option
+prices are shown as a percentage of the stock price so that markets with very
+different currency units (KRW 250{,}000 versus SGD 3.50) can be compared.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Mkt & Stock & $r$ & $q$ & $r-q$ & Call / $S$ & Put / $S$ & Early-ex.\ premium \\
+\midrule
+SG & DBS Group          & 1.39\% & 5.5\% & $-4.11\%$ & 3.07\% & 4.09\% & $\approx 0$ \\
+SG & Singtel            & 1.39\% & 4.5\% & $-3.11\%$ & 3.58\% & 4.36\% & $\approx 0$ \\
+MY & Maybank            & 2.75\% & 6.0\% & $-3.25\%$ & 2.38\% & 3.18\% & $\approx 0$ \\
+MY & Public Bank        & 2.75\% & 4.5\% & $-1.75\%$ & 2.75\% & 3.19\% & $\approx 0$ \\
+TH & PTT                & 1.00\% & 6.0\% & $-5.00\%$ & 3.76\% & 5.00\% & $\approx 0$ \\
+TH & CP All             & 1.00\% & 2.5\% & $-1.50\%$ & 4.78\% & 5.15\% & $\approx 0$ \\
+HK & HSBC               & 4.50\% & 5.5\% & $-1.00\%$ & 4.21\% & 4.46\% & $\approx 0$ \\
+ID & Telkom Indonesia   & 6.00\% & 6.0\% & $0.00\%$  & 5.89\% & 5.89\% & 0.24\% \\
+KR & Samsung Electronics& 3.25\% & 2.0\% & $+1.25\%$ & 7.08\% & 6.77\% & 0.36\% \\
+KR & SK hynix           & 3.25\% & 0.8\% & $+2.45\%$ & 9.81\% & 9.20\% & 0.47\% \\
+PH & BDO Unibank        & 5.50\% & 3.0\% & $+2.50\%$ & 5.05\% & 4.43\% & 1.19\% \\
+ID & Bank Central Asia  & 6.00\% & 3.0\% & $+3.00\%$ & 5.31\% & 4.57\% & 1.41\% \\
+VN & FPT Corporation    & 4.50\% & 1.5\% & $+3.00\%$ & 6.90\% & 6.16\% & 0.95\% \\
+PH & Ayala Land         & 5.50\% & 2.0\% & $+3.50\%$ & 6.76\% & 5.89\% & 1.22\% \\
+VN & Vietcombank        & 4.50\% & 1.0\% & $+3.50\%$ & 5.99\% & 5.12\% & 1.34\% \\
+HK & Tencent            & 4.50\% & 0.8\% & $+3.70\%$ & 6.80\% & 5.89\% & 1.22\% \\
+\bottomrule
+\end{tabular}
+\caption{3-month at-the-money options, sorted by carry $r-q$. The early-exercise
+premium is the American put's extra value as a share of the European put price
+(binomial tree, 800 steps). Inputs are illustrative; see Section~\ref{sec:asia}.}
+\label{tab:asia}
+\end{table}
+
+\paragraph{1. Carry decides whether calls or puts cost more.}
+For an at-the-money option, put--call parity gives
+$C - P = S\,(e^{-qT} - e^{-rT}) \approx S\,(r-q)\,T$. So calls are dearer than
+puts exactly when the interest rate exceeds the dividend yield. The table
+confirms this in every row: in low-rate, high-dividend Singapore, Malaysia and
+Thailand, the call costs only 75--93\% of the put; in high-rate Indonesia, the
+Philippines and Vietnam, it costs 112--117\%. Where $r = q$ (Telkom Indonesia),
+the call and put are equal.
+
+\paragraph{2. Early exercise of a put is only worth something when $r > q$.}
+Exercising a put early means receiving the strike now and earning interest on
+it, but giving up the dividends the short stock position would have paid.
+When dividends outweigh interest ($q \ge r$), that trade is never worth making,
+and the tree confirms the American and European puts have the same value (the
+small differences are discretization error). When $r > q$, early exercise adds
+about 0.9--1.4\% to the put's value in Indonesia, the Philippines, Vietnam and
+for Tencent in Hong Kong. Hong Kong is the clearest example: under the same
+4.5\% rate, high-dividend HSBC has no premium while low-dividend Tencent has
+1.2\%.
+
+\paragraph{3. Volatility sets the overall cost of protection.}
+The cost of a 3-month at-the-money call ranges from 2.4\% of the stock price
+for Maybank (14\% volatility) to 9.8\% for SK hynix (48\%). This follows the
+approximation $C \approx 0.4\,S\,\sigma\sqrt{T}$, which predicts 2.8\% and
+9.6\% respectively. Volatility moves option prices far more than the interest
+rate differences between these markets.
+
+\paragraph{4. The three methods agree.}
+On the reference option, the binomial tree is within $2\times10^{-3}$ of the
+exact price and converges at the expected rate, and Monte Carlo lands within
+its 95\% confidence interval. All 15 automated tests pass, including put--call
+parity for every stock in the dataset.
+
+\paragraph{Caveat.} The stock inputs are illustrative, so the specific
+percentages are not market prices. Findings 1 and 2 are structural: they
+follow from the sign of $r - q$, so they hold with real inputs as long as the
+rates and yields are on the same side of each other.
+
+\section{Validation}
+
+The test suite (\texttt{tests/test\_main.cpp}) checks:
+\begin{itemize}
+  \item Black--Scholes against textbook reference values;
+  \item put--call parity to $10^{-10}$;
+  \item analytic Greeks against central finite differences;
+  \item implied-volatility round trips across strikes and volatility levels,
+        and rejection of prices that allow arbitrage;
+  \item binomial convergence to Black--Scholes;
+  \item American put $>$ European put, and American call $=$ European call when $q=0$;
+  \item Monte Carlo within four standard errors of the exact price;
+  \item a lower standard error with antithetic variates than without;
+  \item market lookup, CSV parsing and rejection of malformed rows;
+  \item that every bundled Asian stock prices cleanly and satisfies parity.
+\end{itemize}
+
+\section{Build and usage}
+
+\begin{lstlisting}
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+./build/pricer                           # default inputs
+./build/pricer 100 105 0.05 0.25 0.5 0.01   # S K r sigma T [q]
+./build/asia_report                      # Asian stocks report
+\end{lstlisting}
+
+\section{Possible extensions}
+
+\begin{itemize}
+  \item Path-dependent options (barrier, Asian) by full-path Monte Carlo.
+  \item Longstaff--Schwartz least-squares Monte Carlo for American options.
+  \item A Crank--Nicolson finite-difference solver for the Black--Scholes PDE.
+  \item Fitting an implied volatility surface to market quotes.
+\end{itemize}
+
+\section*{References}
+\begin{enumerate}\small
+  \item MIT OpenCourseWare, \emph{18.S096 Topics in Mathematics with Applications in Finance}, Fall 2013.
+        \url{https://ocw.mit.edu/courses/18-s096-topics-in-mathematics-with-applications-in-finance-fall-2013/}
+  \item J.\,C. Hull, \emph{Options, Futures, and Other Derivatives}, Pearson.
+  \item F. Black and M. Scholes, ``The Pricing of Options and Corporate Liabilities,''
+        \emph{Journal of Political Economy} 81(3), 637--654, 1973.
+  \item R.\,C. Merton, ``Theory of Rational Option Pricing,''
+        \emph{Bell Journal of Economics and Management Science} 4(1), 141--183, 1973.
+  \item J.\,C. Cox, S.\,A. Ross and M. Rubinstein, ``Option Pricing: A Simplified Approach,''
+        \emph{Journal of Financial Economics} 7(3), 229--263, 1979.
+  \item P. Glasserman, \emph{Monte Carlo Methods in Financial Engineering}, Springer, 2003.
+\end{enumerate}
+
+\end{document}

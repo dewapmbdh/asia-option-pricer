@@ -1,0 +1,27 @@
+# Sample inputs for the Asia option report.
+#
+# IMPORTANT: spot, vol and dividend below are ILLUSTRATIVE PLACEHOLDERS for
+# demonstrating the pricer. They are NOT live quotes. Replace them with
+# today's closing price, a volatility estimate (historical or implied) and the
+# trailing dividend yield before drawing any conclusions.
+#
+# spot      : price in local currency (SGD, MYR, THB, IDR, PHP, VND, HKD, KRW)
+# vol       : annualized volatility (0.25 = 25%)
+# dividend  : continuous dividend yield (0.04 = 4%)
+ticker,name,market,spot,vol,dividend
+D05.SI,DBS Group,SG,40.00,0.18,0.055
+Z74.SI,Singtel,SG,3.50,0.20,0.045
+1155.KL,Malayan Banking (Maybank),MY,10.00,0.14,0.060
+1295.KL,Public Bank,MY,4.50,0.15,0.045
+PTT.BK,PTT,TH,32.00,0.22,0.060
+CPALL.BK,CP All,TH,55.00,0.25,0.025
+BBCA.JK,Bank Central Asia,ID,9000,0.25,0.030
+TLKM.JK,Telkom Indonesia,ID,3000,0.30,0.060
+BDO.PS,BDO Unibank,PH,145.00,0.24,0.030
+ALI.PS,Ayala Land,PH,28.00,0.32,0.020
+VCB,Vietcombank,VN,62000,0.28,0.010
+FPT,FPT Corporation,VN,120000,0.33,0.015
+0700.HK,Tencent Holdings,HK,500.00,0.32,0.008
+0005.HK,HSBC Holdings,HK,95.00,0.22,0.055
+005930.KS,Samsung Electronics,KR,90000,0.35,0.020
+000660.KS,SK hynix,KR,250000,0.48,0.008
